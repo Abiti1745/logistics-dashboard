@@ -1,0 +1,39 @@
+# Logistics Operations Dashboard
+
+## Run locally
+
+Install the dependencies and start Streamlit:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+The app loads `Logistics Report - Oct.xlsx` when it is beside `app.py`, or uses
+`New_Logistics_Report.xlsx` as a fallback. If neither file is present, the app
+asks for an `.xlsx` upload.
+
+## Deploy
+
+1. Create a **private** GitHub repository and add `app.py`, `requirements.txt`,
+   `.gitignore`, and this README.
+2. Keep the logistics workbooks out of GitHub. They are ignored by `.gitignore`.
+3. Connect the repository to Streamlit Community Cloud and select `app.py` as
+   the app entry point.
+4. Keep the app private and invite only approved users in its Sharing settings.
+   A Streamlit Community Cloud app deployed from a private repository is private
+   by default; confirm the setting before sharing its URL. See the
+   [Streamlit access-control guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/share-your-app).
+   Confirm your organization permits hosting this data with the chosen provider.
+5. In the app's Streamlit secrets, set an administrator password:
+
+   ```toml
+   ADMIN_PASSWORD = "replace-with-a-strong-unique-password"
+   ```
+
+   This password unlocks the dashboard's Validation tab; it does not replace
+   the hosting platform's access controls.
+
+When no workbook is included in the deployment, each user session must upload
+the workbook to view the dashboard. The app does not add uploaded workbooks to
+the repository or save them to a project file.
