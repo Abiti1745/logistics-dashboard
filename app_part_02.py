@@ -256,3 +256,150 @@ with tab_total:
         mime="text/csv",
         key="dl_combined_records",
     )
+DIVISION_ORDER = [
+    "Gojam", "North East", "South", "West", "Gondar",
+    "Near Central", "Far Central", "Addis Ababa", "Far East", "Near East",
+]
+BRAND_ORDER = [
+    "Habesha", "Negus", "Feta", "Kidame",
+    "Habesha Draught", "Kidame Draught", "Kostara",
+]
+SUMMARY_GROUPS = ["Total Moved", "Sales", "Transfer"]
+HEADER_NAVY = "#0B3040"
+TOTAL_GOLD = "#ECD088"
+BAR_HIGH = "#FF555A"
+BAR_MID = "#FF8B3E"
+BAR_LOW = "#FFE699"
+EV_ETB_PER_KM = 6 / 1.02122574310763
+SUMMARY_STYLE = """
+<style>
+.sum-title {background: #ECD088; color: #0B3040;
+            font-family: Calibri, Carlito, 'Segoe UI', Arial, Helvetica, sans-serif;
+            font-weight: 700; font-size: 14px; text-align: center; padding: 4px 8px;
+            border: 1px solid #d9bc6a; margin: 16px 0 0 0;}
+/* Auto-fit, like Excel: the table is only as wide as its longest text. */
+.sum-table {border-collapse: collapse; width: auto;
+            font-family: Calibri, Carlito, 'Segoe UI', Arial, Helvetica, sans-serif;
+            font-size: 13px; margin: 0 0 6px 0;}
+/* A table wider than the screen scrolls sideways instead of being squeezed. */
+.sum-scroll {width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;}
+.sum-scroll .sum-table {margin: 0;}
+/* A title and its table are one block, so the gold bar is exactly as wide
+   as the table underneath it -- never stretched across the page. */
+.sum-block {position: relative; display: inline-block; max-width: 100%;
+            vertical-align: top; padding-top: 30px; margin: 0 0 14px 0;}
+/* One table that should span the page: it and its title fill the whole width. */
+.sum-wide {width: 100%;}
+.sum-wide .sum-table {width: 100%;}
+/* Two tables that belong together sit next to each other, right after the
+   first one, instead of being pushed to opposite halves of the page. */
+.sum-row {display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;}
+.sum-row .sum-block {margin: 0 0 14px 0;}
+/* Cards for the month-on-month section. Each card spans the page, and the
+   tables and insights inside it share the same column widths, so the panel
+   reads as one block instead of two loose columns. */
+.sum-card {background: #FCF9F1; border: 1px solid #E3D5A8; border-radius: 6px;
+           padding: 10px 14px 2px 14px; margin: 0 0 18px 0;}
+.sum-card-title {background: #0B3040; color: #F5E6B8;
+                 font-family: Calibri, Carlito, 'Segoe UI', Arial, Helvetica, sans-serif;
+                 font-weight: 700; font-size: 14px; text-align: center;
+                 padding: 6px 8px; border-radius: 3px; margin: 0 0 14px 0;}
+.sum-glance, .sum-perf {display: grid; align-items: start; gap: 24px;
+                        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);}
+/* A table inside a card fills its column, so every table in a row matches. */
+.sum-fill {width: 100%; margin: 0 0 16px 0;}
+.sum-fill .sum-title {margin: 0;}
+.sum-fill .sum-table {width: 100%;}
+/* A table that earns the whole card (the 7-column efficiency grid). */
+.sum-span {grid-column: 1 / -1;}
+.insight-list {margin: 2px 0 0 0; padding-left: 22px;
+               font-family: Calibri, Carlito, 'Segoe UI', Arial, Helvetica, sans-serif;
+               font-size: 13.5px; line-height: 1.6; color: #000000;}
+.insight-list li {margin: 0 0 8px 0;}
+.sum-block .sum-title {position: absolute; top: 0; left: 0; right: 0; margin: 0;}
+.sum-table th {background: #0B3040; color: #F5E6B8; font-weight: 700; font-size: 13px;
+               padding: 5px 8px; border: 1px solid #DDE6EA; text-align: center;
+               white-space: nowrap;}
+.sum-table td {border: 1px solid #d9d9d9; padding: 4px 8px; text-align: right;
+               white-space: nowrap; color: #000000; background: #ffffff;}
+.sum-table td:first-child, .sum-table th:first-child {text-align: left;}
+.sum-table td.left {text-align: left;}
+.sum-table td.group {text-align: left; vertical-align: middle; font-weight: 600;
+                     background: #F7FAFB; border-right: 1px solid #c9d6dc;}
+.sum-table tr.total td {background: #ECD088 !important; font-weight: 700; color: #000000;}
+.sum-table tr.bold td {font-weight: 700;}
+.sum-table td.down {color: #C00000;}
+.sum-table td.up {color: #1E7B3C;}
+.bar-cell {position: relative; min-width: 82px;}
+.bar-cell .bar {position: absolute; left: 2px; top: 4px; bottom: 4px; border-radius: 1px;}
+.bar-cell span {position: relative;}
+
+/* Phones: tighter cells so more of the table fits before it has to scroll. */
+/* Tablet and phone: the cards fold to one column, so nothing is squeezed
+   side by side, and the insights simply follow the tables. */
+@media (max-width: 900px) {
+  .sum-glance, .sum-perf {grid-template-columns: minmax(0, 1fr); gap: 12px;}
+  .sum-card {padding: 8px 10px 0 10px;}
+  .insight-list {font-size: 13px; padding-left: 20px;}
+}
+
+@media (max-width: 640px) {
+  h1 {font-size: 1.9rem !important;}
+  .sum-title {font-size: 13px; padding: 4px 6px; margin: 12px 0 0 0;}
+  .sum-table th {font-size: 12px; padding: 4px 6px;}
+  .sum-table td {font-size: 12px; padding: 3px 6px;}
+  .bar-cell {min-width: 68px;}
+}
+</style>
+"""
+BAR_BANDS = [
+    (66, ("#F2556A", "#FBD6DA", "#E93B53")),   # highest -- red
+    (33, ("#F2A93B", "#FDF0D2", "#E39A1E")),   # middle -- orange
+    (0, ("#FFD966", "#FFF8E2", "#EDC24A")),    # lowest -- yellow
+]
+def summary_title(text):
+    return f'<div class="sum-title">{text}</div>'
+def summary_block(title, table_html):
+    """A title bar tied to one table, so both share the table's width."""
+    return f'<div class="sum-block">{summary_title(title)}{table_html}</div>'
+def table_block(title, table_html, extra=""):
+    """A titled table that fills its column inside a summary card."""
+    return f'<div class="sum-fill {extra}">{summary_title(title)}{table_html}</div>'
+def bar_color(pct):
+    """The solid band colour behind a bar: red for the highest, orange for the
+    middle, yellow for the lowest."""
+    if pct >= 66:
+        return BAR_HIGH
+    if pct >= 33:
+        return BAR_MID
+    return BAR_LOW
+def bar_fill(pct):
+    """Filled block for one bar: a left-to-right shade plus its outline."""
+    for threshold, (start, end, edge) in BAR_BANDS:
+        if pct >= threshold:
+            return f"linear-gradient(to right, {start}, {end})", edge
+    return f"linear-gradient(to right, {BAR_LOW}, #FFF8E2)", "#EDC24A"
+def truck_usage_table(df):
+    """How many trucks were actually used in the month, by type.
+
+    A truck counts once however many trips it made, so this is the number of
+    distinct plates that moved something: third-party DD and SC bodies, plus
+    the own fleet.
+    """
+    plates = (
+        df["Plate"].astype(str).str.strip()
+        .replace({"NAN": np.nan, "NAN ": np.nan, "nan": np.nan, "NONE": np.nan,
+                  "<NA>": np.nan, "": np.nan})
+    )
+    view = df.assign(Plate=plates).dropna(subset=["Plate"])
+    third = view[view["Truck Type"] == "Third Party"]
+    return pd.DataFrame({"Used Trucks": {
+        "DD": third.loc[third["DD/SC"] == "DD", "Plate"].nunique(),
+        "SC": third.loc[third["DD/SC"] == "SC", "Plate"].nunique(),
+        "Own Trucks": view.loc[view["Truck Type"] == "Own Truck", "Plate"].nunique(),
+    }})
+def ordered_divisions(values):
+    present = {str(v) for v in pd.Series(values).dropna().unique()}
+    ordered = [d for d in DIVISION_ORDER if d in present]
+    ordered += sorted(present - set(ordered))
+    return ordered
