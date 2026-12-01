@@ -113,8 +113,6 @@ def idle_plates(periods):
             })
     return pd.DataFrame(rows)
 with tab_cpc:
-    st.markdown(summary_title(f"Cost per Crate Analysis — {period_label}"), unsafe_allow_html=True)
-
     cpc_filters = st.columns(2)
     basis = cpc_filters[0].selectbox(
         "Truck basis",
@@ -155,38 +153,38 @@ with tab_cpc:
         total_vol = vol_off.sum()
         total_cpc = total_cost / total_vol.replace(0, np.nan)
 
-        st.markdown(
-            summary_block(
-                "Total Cost (ETB)",
-                grid_html(
-                    headers,
-                    office_rows(cost_off),
-                    ["Total", ""] + [fmt_num(v) for v in total_cost],
-                ),
+        _cost_html = table_block(
+            "Total Cost (ETB)",
+            grid_html(
+                headers,
+                office_rows(cost_off),
+                ["Total", ""] + [fmt_num(v) for v in total_cost],
             ),
-            unsafe_allow_html=True,
+        )
+        _vol_html = table_block(
+            "Total Moved Crates",
+            grid_html(
+                headers,
+                office_rows(vol_off),
+                ["Total", ""] + [fmt_num(v) for v in total_vol],
+            ),
+        )
+        _cpc_html = table_block(
+            "Cost per Crate (ETB)",
+            grid_html(
+                headers_km,
+                office_rows(cpc_off, decimals=1, extra=dist_off),
+                ["Total", "", ""] + [fmt_num(v, 1) for v in total_cpc],
+            ),
         )
 
+        # Grouped into one card, the way "Month at a Glance" is, so the
+        # section reads as a single block instead of loose gold bars.
         st.markdown(
-            summary_block(
-                "Total Moved Crates",
-                grid_html(
-                    headers,
-                    office_rows(vol_off),
-                    ["Total", ""] + [fmt_num(v) for v in total_vol],
-                ),
-            ),
-            unsafe_allow_html=True,
-        )
-
-        st.markdown(
-            summary_block(
-                "Cost per Crate (ETB)",
-                grid_html(
-                    headers_km,
-                    office_rows(cpc_off, decimals=1, extra=dist_off),
-                    ["Total", "", ""] + [fmt_num(v, 1) for v in total_cpc],
-                ),
-            ),
+            '<div class="sum-card">'
+            f'<div class="sum-card-title">Cost per Crate Analysis — {period_label}</div>'
+            f'<div class="sum-glance"><div>{_cost_html}</div><div>{_vol_html}</div></div>'
+            f'{_cpc_html}'
+            "</div>",
             unsafe_allow_html=True,
         )
