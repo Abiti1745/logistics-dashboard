@@ -37,3 +37,20 @@ asks for an `.xlsx` upload.
 When no workbook is included in the deployment, each user session must upload
 the workbook to view the dashboard. The app does not add uploaded workbooks to
 the repository or save them to a project file.
+
+## Loading the workbook on a hosted deployment
+
+By default the app looks for `Logistics Report - Oct.xlsx` (or
+`New_Logistics_Report.xlsx`) beside `app.py`, and falls back to an upload
+prompt when neither is present. To load the workbook automatically without
+committing it to the repository, host the `.xlsx` somewhere reachable by a
+direct download link and set:
+
+```toml
+WORKBOOK_URL = "https://example.com/path/to/Logistics Report - Oct.xlsx"
+```
+
+in the app's Streamlit secrets (or as the `WORKBOOK_URL` environment
+variable). The app downloads it at startup; if the download fails or the URL
+is unset, the upload prompt is shown instead. The workbook is never written
+back to the repository or saved to a project file.
