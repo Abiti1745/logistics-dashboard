@@ -40,6 +40,33 @@ if not IS_ADMIN:
         [data-testid="stDeployButton"] {display: none !important;}
         [data-testid="stShareButton"] {display: none !important;}
         [data-testid="stStatusWidget"] {display: none !important;}
+        [data-testid="stDecoration"] {display: none !important;}
         </style>""",
         unsafe_allow_html=True,
+    )
+    # The lower-right "Manage app" button is drawn by the Streamlit Community
+    # Cloud hosting page (outside the app's own DOM), so in-app CSS cannot
+    # reach it. Hide it from the parent document via a tiny component script
+    # for non-admin viewers only.
+    import streamlit.components.v1 as _components
+    _components.html(
+        """<script>
+        (function () {
+            function hide() {
+                try {
+                    var doc = window.top.document;
+                    doc.querySelectorAll('[data-testid="stDecoration"]').forEach(function (e) { e.style.display = 'none'; });
+                    doc.querySelectorAll('button, a, span, div').forEach(function (e) {
+                        if (e.textContent && e.textContent.trim().toLowerCase().indexOf('manage app') !== -1) {
+                            var n = e;
+                            while (n && n !== doc.body) { n.style.display = 'none'; n = n.parentElement; }
+                        }
+                    });
+                } catch (err) {}
+            }
+            hide();
+            setInterval(hide, 1000);
+        })();
+        </script>""",
+        height=0,
     )
