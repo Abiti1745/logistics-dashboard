@@ -1,3 +1,4 @@
+@st.cache_data(ttl=3600)
 def load_inputs(workbook_bytes):
     """The raw input sheets, used only for reconciliation here."""
     labor = pd.read_excel(workbook_source(workbook_bytes), sheet_name="Labor")
