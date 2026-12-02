@@ -112,6 +112,7 @@ def load_data(workbook_bytes):
     sheets = pd.read_excel(
         workbook_source(workbook_bytes),
         sheet_name=["Logistics - Sales", "Logistics - Transfer"],
+        engine="calamine",
     )
     sales = sheets["Logistics - Sales"]
     transfer = sheets["Logistics - Transfer"]
@@ -217,6 +218,7 @@ def load_round_km(workbook_bytes):
         workbook_source(workbook_bytes),
         sheet_name="Area MDM",
         usecols=["Plant", "Sales District", "Round Km"],
+        engine="calamine",
     )
     area["Plant"] = pd.to_numeric(area["Plant"], errors="coerce")
     area = area[area["Plant"] == ROUND_KM_PLANT].copy()
