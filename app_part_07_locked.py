@@ -44,28 +44,40 @@ if not IS_ADMIN:
         </style>""",
         unsafe_allow_html=True,
     )
-    # The lower-right "Manage app" button is drawn by the Streamlit Community
-    # Cloud hosting page (outside the app's own DOM), so in-app CSS cannot
-    # reach it. Hide only that button element itself (never its ancestors,
-    # which would blank the whole page) via a tiny component script for
-    # non-admin viewers only.
-    import streamlit.components.v1 as _components
-    _components.html(
-        """<script>
-        (function () {
-            function hide() {
-                try {
-                    var doc = window.top.document;
-                    doc.querySelectorAll('button').forEach(function (e) {
-                        if (e.textContent && e.textContent.trim().toLowerCase() === 'manage app') {
-                            e.style.display = 'none';
-                        }
-                    });
-                } catch (err) {}
-            }
-            hide();
-            setInterval(hide, 1000);
-        })();
-        </script>""",
-        height=0,
-    )
+
+# The lower-right "Manage app" button is drawn by the Streamlit Community
+# Cloud hosting page (outside the app's own DOM), so in-app CSS cannot
+# reach it. Run for everyone: non-admin viewers hide it (and keep hiding it
+# as Streamlit re-renders), admins undo any hiding applied during an earlier
+# viewer session and keep the interval cleared so they can manage the app.
+import streamlit.components.v1 as _components
+_is_admin_js = "true" if IS_ADMIN else "false"
+_components.html(
+    """<script>
+    (function () {
+        var top = window.top;
+        if (top.__manageAppInterval) {
+            clearInterval(top.__manageAppInterval);
+            top.__manageAppInterval = null;
+        }
+        var isAdmin = """ + _is_admin_js + """;
+        function isManageApp(e) {
+            return !!(e.textContent && e.textContent.trim().toLowerCase() === 'manage app');
+        }
+        function apply() {
+            try {
+                top.document.querySelectorAll('button').forEach(function (e) {
+                    if (isManageApp(e)) {
+                        e.style.display = isAdmin ? '' : 'none';
+                    }
+                });
+            } catch (err) {}
+        }
+        apply();
+        if (!isAdmin) {
+            top.__manageAppInterval = setInterval(apply, 1000);
+        }
+    })();
+    </script>""",
+    height=0,
+)
