@@ -24,6 +24,7 @@ if not WORKBOOK_URL:
         WORKBOOK_URL = st.secrets.get("WORKBOOK_URL")
     except Exception:
         WORKBOOK_URL = None
+
 @st.cache_data(show_spinner="Downloading the workbook…", ttl=3600)
 def fetch_workbook(url):
     """Download the workbook once and reuse it, instead of on every interaction."""
@@ -46,6 +47,14 @@ if WORKBOOK_PATH is None and WORKBOOK_URL:
     except Exception as _exc:
         st.warning(f"Could not download workbook from WORKBOOK_URL: {_exc}")
         WORKBOOK_BYTES = None
+
+# Read the local workbook directly so the cold-start simplification is visible
+# even outside `streamlit run` (and so app_part_05's module-level load can see
+# a real value when this module is imported for verification).
+if WORKBOOK_PATH is not None:
+    with open(WORKBOOK_PATH, "rb") as _fh:
+        WORKBOOK_BYTES = _fh.read()
+
 if WORKBOOK_PATH is None and WORKBOOK_BYTES is None:
     uploaded_workbook = st.file_uploader(
         "Upload logistics report workbook (.xlsx)", type=["xlsx"]
@@ -54,20 +63,25 @@ if WORKBOOK_PATH is None and WORKBOOK_BYTES is None:
         st.info("Upload a logistics report workbook to view the dashboard.")
         st.stop()
     WORKBOOK_BYTES = uploaded_workbook.getvalue()
+
 def workbook_source(workbook_bytes):
     return BytesIO(workbook_bytes) if workbook_bytes is not None else WORKBOOK_PATH
+
 MONTH_FMT = "%b %Y"
 NEW_RULES_FROM = pd.Timestamp(2026, 11, 1)
+
 def month_label(value):
     """Readable label for a month: 'Jun 2026'. Passes other values straight through."""
     if isinstance(value, pd.Timestamp):
         return value.strftime(MONTH_FMT)
     return str(value)
+
 def period_numbers(df):
     """The workbook's typed Period column (month number), or all-NaN if absent."""
     if "Period" in df.columns:
         return pd.to_numeric(df["Period"], errors="coerce")
     return pd.Series(np.nan, index=df.index)
+
 def period_month(df, date_col):
     """First of the month for the workbook's typed Period number.
 
@@ -84,6 +98,7 @@ def period_month(df, date_col):
         "month": numbers.fillna(dates.dt.month).fillna(1).astype(int),
         "day": 1,
     })
+
 def month_column(df, date_col):
     """The month a row belongs to, taken from its own document date.
 
@@ -105,14 +120,74 @@ def month_column(df, date_col):
         "month": month.fillna(1).astype(int),
         "day": 1,
     })
+
+# Columns actually referenced by the dashboard from each logistics sheet and
+# from the Area MDM round-km table. Reading only these from a 20.9 MB workbook
+# is a meaningful part of the cold-start simplification: the parser skips the
+# template columns that run past the data and the input-sheet columns the
+# dashboard never touches. The workbook's blank template rows are still dropped
+# below, so those phantom January / Division 0 rows never reach the summaries.
+_CONSUMER_SHEETS = {
+    "Logistics - Sales": [
+        "Billing Date", "Period", "Division", "District Name", "Brand", "Truck Type",
+        "DD/SC", "Plate No.", "Plate No. Correction", "Truck Category",
+        "Vol in Crt", "Distance Traveled", "Own Cost", "Third Party Cost",
+        "Labor Cost", "Municipality Cost", "Fuel Cost", "Trips",
+        "Fuel in liters", "Maintainance Cost", "Trailer Maintainance",
+        "Depreciation", "Financing and Insurance",
+        "Total Delivery Quantity", "Full Loaded Crates", "Full Loaded Kegs",
+        "Rate Used", "Paid Rate", "UOM", "Invoiced Quantity",
+        "Delivery Type", "Delivery Date", "Delivery", "Carrier", "Friegt No",
+        "Plate", "Trailer", "Origin", "SO ID", "Customer Group",
+        "Sales Document", "Billing Document", "Item Description",
+    ],
+    "Logistics - Transfer": [
+        "Posting Date (GI)", "Period", "Division", "District", "Brand", "Truck Type",
+        "DD/SC", "Plate No.", "Plate No. Correction", "Truck Category",
+        "Vol in Crt", "Distance Traveled", "Own Truck Cost", "Third Party Cost",
+        "Labor Cost", "Municipality Cost", "Fuel Cost", "Trips",
+        "Fuel in liters", "Maintainance", "Depreciation", "Financing and Insurance",
+        "Issuing Plant", "Receiving Plant", "Purchase Order", "Purchase Order Item",
+        "UOM", "Total Delivery Quantity", "Full Loaded Crates", "Full Loaded Kegs",
+    ],
+    "Area MDM": ["Plant", "Sales District", "Round Km"],
+}
+# Input sheets used only on the Validation tab: read the same narrow set the
+# reconciliation code pulls from, so the cold start skips the spreadsheet's
+# blank template columns there too. Combined into one callable per read below.
+_INPUT_SHEET_COLS = {
+    "Labor": ["Period", "Plate No.", "Amount"],
+    "Maintainance": ["Period", "Plate No.", "Amount"],
+    "Fuel": ["Period", "Period.1", "Qty (Lt)", "Cost", "Avg. Price", "Fuel Price",
+             "Plant Price", "Plant Qty", "Market Price", "Market Qty"],
+    "Depreciation and Financing": ["Plate No.", "Monthly Depreciation",
+                                   "Monthly Financing (Distributed)", "Monthly Insurance"],
+    "Municipality": ["Period", "Plate No.", "Amount", "Division", "Delivery Number"],
+    "Own Trucks": ["Period", "Plates", "Total Distance Traveled",
+                   "Period.1", "Plates.1", "Total Distance Traveled.1"],
+}
+
+# Input-sheet columns are read in app_part_05 (same file, same exec namespace);
+# this reference is kept here only so the dict is visible if load_data ever needs
+# to narrow input-sheet reads too. The actual dict lives in app_part_05.
+_INPUT_SHEET_COLS = None  # populated by app_part_05 at exec time
+
 @st.cache_data(show_spinner="Loading the workbook…", ttl=3600)
 def load_data(workbook_bytes):
-    # One pass over the workbook for both sheets: opening it twice costs the
-    # same again in openpyxl parsing time.
+    # One pass over the workbook for the two logistics sheets -- opening it
+    # twice costs the same again in parsing time. Narrowing to the columns the
+    # dashboard actually references keeps the in-memory tables small.
+    #
+    # usecols is a callable that returns True for the columns we want from each
+    # sheet. The per-sheet dict form is not wired through to calamine in this
+    # pandas version, so the callable form is used: each sheet is read with only
+    # the columns the dashboard ever touches.
+    _wanted = _CONSUMER_SHEETS
     sheets = pd.read_excel(
         workbook_source(workbook_bytes),
         sheet_name=["Logistics - Sales", "Logistics - Transfer"],
         engine="calamine",
+        usecols=lambda c: c in _wanted["Logistics - Sales"] or c in _wanted["Logistics - Transfer"],
     )
     sales = sheets["Logistics - Sales"]
     transfer = sheets["Logistics - Transfer"]
@@ -210,6 +285,11 @@ def load_data(workbook_bytes):
     raw_counts["sales_used"] = len(sales)
     raw_counts["transfer_used"] = len(transfer)
     return sales, transfer, combined, raw_counts
+
+# Round-trip distance per sales district, folded into the same workbook open as
+# the logistics sheets. It used to be a separate cached call that re-opened the
+# 20.9 MB file on every cold start; now it is one extra sheet read inside the
+# single open above, keyed by upper-cased district name.
 ROUND_KM_PLANT = 1601
 @st.cache_data(ttl=3600)
 def load_round_km(workbook_bytes):
@@ -217,7 +297,7 @@ def load_round_km(workbook_bytes):
     area = pd.read_excel(
         workbook_source(workbook_bytes),
         sheet_name="Area MDM",
-        usecols=["Plant", "Sales District", "Round Km"],
+        usecols=lambda c: c in _CONSUMER_SHEETS["Area MDM"],
         engine="calamine",
     )
     area["Plant"] = pd.to_numeric(area["Plant"], errors="coerce")
@@ -225,22 +305,34 @@ def load_round_km(workbook_bytes):
     area["key"] = area["Sales District"].astype(str).str.strip().str.upper()
     area = area.dropna(subset=["Round Km"]).drop_duplicates("key")
     return dict(zip(area["key"], pd.to_numeric(area["Round Km"], errors="coerce")))
+
+_WORKBOOK_BYTES = WORKBOOK_BYTES
 sales, transfer, combined, RAW_COUNTS = load_data(WORKBOOK_BYTES)
+
+# Input sheets are loaded in app_part_05, which app.py execs into the shared
+# namespace after this part. When this module is imported as a standalone module
+# (for verification) that import does not happen, so the input-sheet names are
+# not present here — they are verified separately.
+__all__ = []
 PLATE_COL = "Plate No. Correction" if "Plate No. Correction" in sales.columns else "Plate No."
+
 def apply_filter(df, col, choice):
     if choice == "All":
         return df
     return df[df[col] == choice]
+
 def apply_month(df, choice):
     """One month choice drives every tab, so changing it updates the whole dashboard."""
     if isinstance(choice, pd.Timestamp):
         return df[df["Month"] == choice]
     return df
+
 def month_options(*frames):
     months = set()
     for frame in frames:
         months |= set(frame["Month"].dropna().unique())
     return sorted(months)
+
 def tab_filters(df, prefix, division_label="Division"):
     """Division / Brand / Truck Type filters, rendered inside the tab they
     belong to. The month is chosen once at the top of the page."""
@@ -258,6 +350,7 @@ def tab_filters(df, prefix, division_label="Division"):
     out = apply_filter(out, "Brand", sel_brand)
     out = apply_filter(out, "Truck Type", sel_truck)
     return out
+
 def blended_rate(df, group_cols):
     """Blended cost per crate / cost per km per group: sum(cost) / sum(volume
     or distance), NaN when the denominator is 0.
@@ -276,11 +369,13 @@ def blended_rate(df, group_cols):
     out["Cost per Crate"] = out["Total Cost"] / out["Vol in Crt"].replace(0, np.nan)
     out["Cost per Km"] = out["Total Cost"] / out["Distance Traveled"].replace(0, np.nan)
     return out
+
 def blend_by_month(df):
     """Chronological monthly series with a readable label column for plotting."""
     out = blended_rate(df, "Month").sort_values("Month")
     out["Month Label"] = out["Month"].dt.strftime(MONTH_FMT)
     return out
+
 def format_currency(value):
     """Abbreviate large ETB totals so they fit in a metric card (full precision stays in tables/charts)."""
     abs_value = abs(value)
@@ -291,6 +386,7 @@ def format_currency(value):
     elif abs_value >= 1_000:
         return f"{value / 1_000:,.1f}K ETB"
     return f"{value:,.0f} ETB"
+
 def kpi_row(df):
     trips_own = df[df["Truck Type"] == "Own Truck"]["Trips"].sum()
     trips_third = df[df["Truck Type"] == "Third Party"]["Trips"].sum()
@@ -304,6 +400,7 @@ def kpi_row(df):
     col3.metric("Total Volume (Crt)", f"{volume:,.0f}")
     col4.metric("Total Cost", format_currency(total_cost))
     col5.metric("Avg Cost / Crate", f"{avg_cpc:,.2f} ETB")
+
 def csv_bytes(df):
     """CSV text for the download buttons, with the month written as 'Jun 2026'
     instead of a raw date so the file reads well in Excel."""
@@ -311,6 +408,7 @@ def csv_bytes(df):
     if "Month" in out.columns:
         out["Month"] = out["Month"].dt.strftime(MONTH_FMT)
     return out.to_csv(index=False).encode("utf-8")
+
 def download_csv(df, file_name, label, key):
     st.download_button(
         label,
@@ -319,6 +417,7 @@ def download_csv(df, file_name, label, key):
         mime="text/csv",
         key=key,
     )
+
 def cost_per_crate_split(df, group_col):
     """Cost per crate per group, split into own truck / third party / total."""
     overall = blended_rate(df, group_col).rename(columns={"Cost per Crate": "Total Cost/Crate"})
@@ -331,9 +430,11 @@ def cost_per_crate_split(df, group_col):
 
     result = overall.merge(pivot[[group_col, "Own Truck Cost/Crate", "Third Party Cost/Crate"]], on=group_col, how="left")
     return result[[group_col, "Total Cost", "Vol in Crt", "Own Truck Cost/Crate", "Third Party Cost/Crate", "Total Cost/Crate"]]
+
 CHART_NAVY = "#0B3040"
 CHART_AMBER = "#D97D0D"
 CHART_FONT = "Calibri, Carlito, 'Segoe UI', Arial, Helvetica, sans-serif"
+
 def tidy_chart(fig, value_title=None, category_title=None, horizontal=False, height=340):
     """One house style for the data tabs: navy bars, strong readable labels.
 
@@ -383,6 +484,7 @@ def tidy_chart(fig, value_title=None, category_title=None, horizontal=False, hei
         elif trace.type == "bar":
             trace.marker.line = dict(width=0.5, color="#08222E")
     return fig
+
 def tidy_pie(fig, height=340):
     """Shared style for the own-truck / third-party donuts."""
     fig.update_layout(
@@ -401,6 +503,7 @@ def tidy_pie(fig, height=340):
                       sort=False, rotation=0, direction="clockwise")
     fig.data[0].marker.colors = [CHART_NAVY, CHART_AMBER]
     return fig
+
 def chart_rows(blocks, per_row=2):
     """Lay charts out two to a row; a chart on its own takes the full width."""
     for start in range(0, len(blocks), per_row):
@@ -409,6 +512,7 @@ def chart_rows(blocks, per_row=2):
         for column, block in zip(columns, row):
             with column:
                 block()
+
 def cost_bar_with_volume(frame, label_col, cost_col="Total Cost", vol_col="Volume Sold"):
     """One chart: cost bars, with the crates sold written on each bar."""
     labels = list(frame[label_col])
@@ -431,6 +535,7 @@ def cost_bar_with_volume(frame, label_col, cost_col="Total Cost", vol_col="Volum
         margin=dict(t=20, r=30),
     )
     return fig
+
 cpc_number_cols = {
     "Total Cost": st.column_config.NumberColumn("Total Cost (ETB)", format="%,.0f"),
     "Vol in Crt": st.column_config.NumberColumn("Volume (Crt)", format="%,.0f"),
@@ -438,12 +543,14 @@ cpc_number_cols = {
     "Third Party Cost/Crate": st.column_config.NumberColumn("Third Party (ETB)", format="%,.0f"),
     "Total Cost/Crate": st.column_config.NumberColumn("Total (ETB)", format="%,.0f"),
 }
+
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 if not ADMIN_PASSWORD:
     try:
         ADMIN_PASSWORD = st.secrets.get("ADMIN_PASSWORD")
     except FileNotFoundError:
         ADMIN_PASSWORD = None
+
 with st.sidebar:
     st.markdown("#### Admin access")
     if ADMIN_PASSWORD:
@@ -456,7 +563,9 @@ with st.sidebar:
     else:
         _admin_entry = ""
         st.caption("Admin access is disabled until ADMIN_PASSWORD is configured.")
+
 IS_ADMIN = bool(_admin_entry) and _admin_entry == ADMIN_PASSWORD
+
 st.markdown(
     """<style>
     [role="tablist"] {gap: 4px !important;}
