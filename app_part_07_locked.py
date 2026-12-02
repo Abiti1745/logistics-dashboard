@@ -14,7 +14,7 @@ SUMMARY_LOCK_STYLE = """
    top of the table when it is scrolled down. */
 .sum-table thead {position: sticky; top: 0; z-index: 3;}
 
-/* Locked column: the first column (Division, Sales Division or Sales Office) stays
+/* Locked column: the first column (Division, Sales Division or Metric) stays
    at the left when the table is scrolled sideways. */
 .sum-table td:first-child, .sum-table th:first-child {position: sticky; left: 0;
                                                     z-index: 2;}
