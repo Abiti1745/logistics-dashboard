@@ -1,3 +1,4 @@
+import html
 h2.caption(f"Showing **{period_label}**. Changing the month updates every tab below.")
 SHOW_MONTH_TRENDS = sel_month == "All periods"
 sales_m = apply_month(sales, sel_month)
@@ -267,7 +268,7 @@ BRAND_ORDER = [
 SUMMARY_GROUPS = ["Total Moved", "Sales", "Transfer"]
 HEADER_NAVY = "#0B3040"
 TOTAL_GOLD = "#ECD088"
-BAR_HIGH = "#FF555A"
+BAR_HIGH = "#FF556A"
 BAR_MID = "#FF8B3E"
 BAR_LOW = "#FFE699"
 EV_ETB_PER_KM = 6 / 1.02122574310763
@@ -281,9 +282,20 @@ SUMMARY_STYLE = """
 .sum-table {border-collapse: collapse; width: auto;
             font-family: Calibri, Carlito, 'Segoe UI', Arial, Helvetica, sans-serif;
             font-size: 13px; margin: 0 0 6px 0;}
-/* A table wider than the screen scrolls sideways instead of being squeezed. */
-.sum-scroll {width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;}
+/* A table wider or taller than the screen scrolls inside its own box instead
+   of being squeezed or pushing the page, so its labels stay in view. */
+.sum-scroll {width: 100%; max-height: 70vh; overflow: auto;
+             -webkit-overflow-scrolling: touch;}
 .sum-scroll .sum-table {margin: 0;}
+/* Locked rows: the header row, both levels of a grouped header, stays at the
+   top of the table when it is scrolled down. */
+.sum-table thead {position: sticky; top: 0; z-index: 3;}
+/* Locked column: the first column (Division, Sales Division or Metric) stays
+   at the left when the table is scrolled sideways. */
+.sum-table td:first-child, .sum-table th:first-child {position: sticky; left: 0;
+                                                    z-index: 2;}
+.sum-table thead th:first-child {z-index: 4;}
+.sum-table td:first-child {box-shadow: 1px 0 0 #c9d6dc;}
 /* A title and its table are one block, so the gold bar is exactly as wide
    as the table underneath it -- never stretched across the page. */
 .sum-block {position: relative; display: inline-block; max-width: 100%;
@@ -358,7 +370,7 @@ BAR_BANDS = [
     (0, ("#FFD966", "#FFF8E2", "#EDC24A")),    # lowest -- yellow
 ]
 def summary_title(text):
-    return f'<div class="sum-title">{text}</div>'
+    return f'<div class="sum-title">{html.escape(str(text))}</div>'
 def summary_block(title, table_html):
     """A title bar tied to one table, so both share the table's width."""
     return f'<div class="sum-block">{summary_title(title)}{table_html}</div>'
