@@ -25,3 +25,21 @@ SUMMARY_LOCK_STYLE = """
 </style>
 """
 st.markdown(SUMMARY_LOCK_STYLE, unsafe_allow_html=True)
+
+# Hide Streamlit's own chrome (top bar with Share/Deploy/Manage app and the
+# GitHub source link, the developer toolbar, and the "Made with Streamlit"
+# footer) for everyone except an authenticated admin. Admins keep them so they
+# can manage and share the app; viewers see only the dashboard itself.
+if not IS_ADMIN:
+    st.markdown(
+        """<style>
+        header[data-testid="stHeader"] {display: none !important;}
+        [data-testid="stToolbar"] {display: none !important;}
+        #MainMenu {display: none !important;}
+        footer {display: none !important;}
+        [data-testid="stDeployButton"] {display: none !important;}
+        [data-testid="stShareButton"] {display: none !important;}
+        [data-testid="stStatusWidget"] {display: none !important;}
+        </style>""",
+        unsafe_allow_html=True,
+    )
