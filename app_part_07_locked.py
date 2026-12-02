@@ -56,10 +56,10 @@ if not IS_ADMIN:
                 try {
                     var doc = window.top.document;
                     doc.querySelectorAll('[data-testid="stDecoration"]').forEach(function (e) { e.style.display = 'none'; });
-                    doc.querySelectorAll('button, a, span, div').forEach(function (e) {
+                    doc.querySelectorAll('button, a').forEach(function (e) {
                         if (e.textContent && e.textContent.trim().toLowerCase().indexOf('manage app') !== -1) {
-                            var n = e;
-                            while (n && n !== doc.body) { n.style.display = 'none'; n = n.parentElement; }
+                            e.style.display = 'none';
+                            if (e.parentElement) { e.parentElement.style.display = 'none'; }
                         }
                     });
                 } catch (err) {}
