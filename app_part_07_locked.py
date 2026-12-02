@@ -44,7 +44,28 @@ if not IS_ADMIN:
         </style>""",
         unsafe_allow_html=True,
     )
-    # NOTE: the parent-document "Manage app" hider script was removed because it
-    # could blank the whole page on Streamlit Cloud. The in-app CSS above still
-    # hides Streamlit's own chrome for viewers; the hosting page's "Manage app"
-    # button may remain visible to viewers.
+    # The lower-right "Manage app" button is drawn by the Streamlit Community
+    # Cloud hosting page (outside the app's own DOM), so in-app CSS cannot
+    # reach it. Hide only that button element itself (never its ancestors,
+    # which would blank the whole page) via a tiny component script for
+    # non-admin viewers only.
+    import streamlit.components.v1 as _components
+    _components.html(
+        """<script>
+        (function () {
+            function hide() {
+                try {
+                    var doc = window.top.document;
+                    doc.querySelectorAll('button').forEach(function (e) {
+                        if (e.textContent && e.textContent.trim().toLowerCase() === 'manage app') {
+                            e.style.display = 'none';
+                        }
+                    });
+                } catch (err) {}
+            }
+            hide();
+            setInterval(hide, 1000);
+        })();
+        </script>""",
+        height=0,
+    )
