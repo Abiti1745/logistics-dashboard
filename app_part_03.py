@@ -1,3 +1,4 @@
+import html
 def ordered_brands(values):
     present = {str(v) for v in pd.Series(values).dropna().unique()}
     ordered = [b for b in BRAND_ORDER if b in present]
@@ -13,18 +14,18 @@ def summary_table_html(df, bars=False, first_col="Sales Division", total_label="
     parts = ['<table class="sum-table">']
     if columns.nlevels == 2:
         parts.append("<thead><tr>")
-        parts.append(f'<th rowspan="2">{first_col}</th>')
+        parts.append(f'<th rowspan="2">{html.escape(str(first_col))}</th>')
         for group in columns.get_level_values(0).unique():
             span = int((columns.get_level_values(0) == group).sum())
-            parts.append(f'<th colspan="{span}">{group}</th>')
+            parts.append(f'<th colspan="{span}">{html.escape(str(group))}</th>')
         parts.append("</tr><tr>")
         for _, sub in columns:
-            parts.append(f"<th>{sub}</th>")
+            parts.append(f"<th>{html.escape(str(sub))}</th>")
         parts.append("</tr></thead>")
     else:
         parts.append("<thead><tr>")
-        parts.append(f"<th>{first_col}</th>")
-        parts.extend(f"<th>{c}</th>" for c in columns)
+        parts.append(f"<th>{html.escape(str(first_col))}</th>")
+        parts.extend(f"<th>{html.escape(str(c))}</th>" for c in columns)
         parts.append("</tr></thead>")
 
     maxima = {}
@@ -41,7 +42,7 @@ def summary_table_html(df, bars=False, first_col="Sales Division", total_label="
     parts.append("<tbody>")
     for idx, row in df.iterrows():
         cls = ' class="total"' if idx == total_label else (' class="bold"' if idx in bold_rows else "")
-        parts.append(f"<tr{cls}><td>{idx}</td>")
+        parts.append(f"<tr{cls}><td>{html.escape(str(idx))}</td>")
         for col in columns:
             value = row[col]
             if bars:
@@ -170,7 +171,7 @@ def grid_html(headers, rows, total_row=None):
     the moment-end sheet, instead of leaving the division blank underneath.
     """
     parts = ['<div class="sum-scroll"><table class="sum-table"><thead><tr>']
-    parts.extend(f"<th>{h}</th>" for h in headers)
+    parts.extend(f"<th>{html.escape(str(h))}</th>" for h in headers)
     parts.append("</tr></thead><tbody>")
     i = 0
     while i < len(rows):
@@ -179,17 +180,17 @@ def grid_html(headers, rows, total_row=None):
         while i + span < len(rows) and rows[i + span][0] == row[0]:
             span += 1
         group = f' rowspan="{span}"' if span > 1 else ""
-        cells = lambda r: f'<td class="left">{r[1]}</td>' + "".join(
-            f"<td>{cell}</td>" for cell in r[2:]
+        cells = lambda r: f'<td class="left">{html.escape(str(r[1]))}</td>' + "".join(
+            f"<td>{html.escape(str(cell))}</td>" for cell in r[2:]
         )
-        parts.append(f'<tr><td{group} class="group">{row[0]}</td>' + cells(row) + "</tr>")
+        parts.append(f'<tr><td{group} class="group">{html.escape(str(row[0]))}</td>' + cells(row) + "</tr>")
         for extra in rows[i + 1:i + span]:
             parts.append("<tr>" + cells(extra) + "</tr>")
         i += span
     if total_row is not None:
         parts.append(
-            f'<tr class="total"><td>{total_row[0]}</td><td class="left"></td>'
-            + "".join(f"<td>{cell}</td>" for cell in total_row[2:])
+            f'<tr class="total"><td>{html.escape(str(total_row[0]))}</td><td class="left"></td>'
+            + "".join(f"<td>{html.escape(str(cell))}</td>" for cell in total_row[2:])
             + "</tr>"
         )
     parts.append("</tbody></table></div>")
@@ -200,7 +201,7 @@ def change_cell(prev, cur):
 def compare_html(rows, prev_label, cur_label, decimals=0):
     parts = [
         '<table class="sum-table"><thead><tr><th>Metric</th>',
-        f"<th>{prev_label}</th><th>{cur_label}</th><th>% Change</th></tr></thead><tbody>",
+        f"<th>{html.escape(str(prev_label))}</th><th>{html.escape(str(cur_label))}</th><th>% Change</th></tr></thead><tbody>",
     ]
     for row in rows:
         # A row may carry its own decimals as a fourth item, so one table can
@@ -213,7 +214,7 @@ def compare_html(rows, prev_label, cur_label, decimals=0):
             css = ' class="down"' if change < 0 else ' class="up"'
         change_text = "-" if pd.isna(change) else f"{change:+.1%}"
         parts.append(
-            f"<tr><td>{label}</td><td>{fmt_num(prev, row_decimals)}</td>"
+            f"<tr><td>{html.escape(str(label))}</td><td>{fmt_num(prev, row_decimals)}</td>"
             f"<td>{fmt_num(cur, row_decimals)}</td><td{css}>{change_text}</td></tr>"
         )
     parts.append('</tbody></table>')
@@ -226,14 +227,14 @@ def band_table_html(groups, rows, label_header=""):
     with none takes a single column. `rows` is a list of (label, cells), and a
     row ending in "total" is painted in the gold total band.
     """
-    top = [f'<th rowspan="2">{label_header}</th>']
+    top = [f'<th rowspan="2">{html.escape(str(label_header))}</th>']
     sub = []
     for label, subs in groups:
         if subs:
-            top.append(f'<th colspan="{len(subs)}">{label}</th>')
-            sub.extend(f"<th>{s}</th>" for s in subs)
+            top.append(f'<th colspan="{len(subs)}">{html.escape(str(label))}</th>')
+            sub.extend(f"<th>{html.escape(str(s))}</th>" for s in subs)
         else:
-            top.append(f'<th rowspan="2">{label}</th>')
+            top.append(f'<th rowspan="2">{html.escape(str(label))}</th>')
     parts = ['<div class="sum-scroll"><table class="sum-table"><thead><tr>']
     parts.extend(top)
     parts.append("</tr>")
@@ -245,7 +246,7 @@ def band_table_html(groups, rows, label_header=""):
     for row in rows:
         label, cells = row[0], row[1]
         cls = ' class="total"' if len(row) > 2 and row[2] == "total" else ""
-        parts.append(f"<tr{cls}><td>{label}</td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
+        parts.append(f"<tr{cls}><td>{html.escape(str(label))}</td>" + "".join(f"<td>{html.escape(str(c))}</td>" for c in cells) + "</tr>")
     parts.append("</tbody></table></div>")
     return "".join(parts)
 def direction(delta):
