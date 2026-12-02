@@ -75,6 +75,7 @@ def load_inputs(workbook_bytes, workbook_source):
     )
     return labor, maint, fuel, dep, muni, trucks
 
+import html
 # This module is exec'd by app.py into the shared namespace after app_part_01,
 # so WORKBOOK_BYTES and workbook_source are available there. When this module
 # is imported as a standalone module (for verification) those names are not in
@@ -243,7 +244,7 @@ if 'tab_cpc' in globals():
             # section reads as a single block instead of loose gold bars.
             st.markdown(
                 '<div class="sum-card">'
-                f'<div class="sum-card-title">Cost per Crate Analysis — {period_label}</div>'
+                f'<div class="sum-card-title">Cost per Crate Analysis — {html.escape(str(period_label))}</div>'
                 f'<div class="sum-glance"><div>{_cost_html}</div><div>{_vol_html}</div></div>'
                 f'{_cpc_html}'
                 "</div>",
