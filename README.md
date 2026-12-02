@@ -51,14 +51,14 @@ variable). The app downloads it at startup; if the download fails or the URL
 is unset, the upload prompt is shown instead. The workbook is never written
 back to the repository or saved to a project file.
 
-## Bidirectional sync (VS Code <-> cloud agent)
+## Bidirectional sync (VS Code ↔ cloud agent)
 
 This repository is the shared hub. Both sides push/pull through `main`.
 
-**Cloud agent -> VS Code:** the agent commits to `main` via the GitHub
+**Cloud agent → VS Code:** the agent commits to `main` via the GitHub
 integration. In VS Code, run `git pull` to get those changes.
 
-**VS Code -> cloud agent:** commit and push to `main` from VS Code. Then in
+**VS Code → cloud agent:** commit and push to `main` from VS Code. Then in
 the cloud workspace run:
 
 ```bash
@@ -72,7 +72,7 @@ are never touched.
 For the VS Code side, clone once:
 
 ```bash
-git clone https://github.com/Abiti1745/logistics-dashboard.git
+ git clone https://github.com/Abiti1745/logistics-dashboard.git
 cd logistics-dashboard
 ```
 
