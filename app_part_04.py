@@ -1,3 +1,4 @@
+import html
 with tab_summary:
     cost_tbl, vol_tbl, cpc_tbl = cost_volume_tables(combined_m)
 
@@ -36,7 +37,7 @@ with tab_summary:
     # reads as a single block instead of loose gold bars.
     st.markdown(
         '<div class="sum-card">'
-        f'<div class="sum-card-title">Logistics Summary — {period_label}</div>'
+        f'<div class="sum-card-title">Logistics Summary — {html.escape(str(period_label))}</div>'
         f'<div class="sum-glance"><div>{_trucks_used_html}{_cost_html}</div><div>{_vol_html}</div></div>'
         f'{_cpc_blocks}'
         "</div>",
@@ -227,16 +228,16 @@ with tab_summary:
             if pd.isna(delta):
                 return f"<li><strong>{label}:</strong> {fmt_num(now)} ETB this month.</li>"
             return (f"<li><strong>{label}:</strong> {fmt_num(now)} ETB, {direction(delta)} "
-                    f"{abs(delta):.0%} from {prev_label} ({fmt_num(before)} ETB).</li>")
+                    f"{abs(delta):.0%} from {html.escape(str(prev_label))} ({fmt_num(before)} ETB).</li>")
 
         insight_items = [
             f"<li><strong>Total logistics cost:</strong> {format_currency(cur_cost)}, "
-            f"{direction(cost_delta)} {abs(cost_delta or 0):.0%} from {prev_label}.</li>",
+            f"{direction(cost_delta)} {abs(cost_delta or 0):.0%} from {html.escape(str(prev_label))}.</li>",
             f"<li><strong>Cost per crate:</strong> {fmt_num(cur_cpc)} ETB, "
             f"{direction(cur_cpc - prev_cpc)} {abs(cur_cpc - prev_cpc):,.0f} ETB from "
-            f"{prev_label} ({fmt_num(prev_cpc)} ETB).</li>",
+            f"{html.escape(str(prev_label))} ({fmt_num(prev_cpc)} ETB).</li>",
             f"<li><strong>Volume:</strong> {cur_vol:,.0f} crates, {direction(vol_delta)} "
-            f"{abs(vol_delta or 0):.0%} from {prev_label}.</li>",
+            f"{abs(vol_delta or 0):.0%} from {html.escape(str(prev_label))}.</li>",
             cost_line("Municipality cost", "Municipality Cost"),
             cost_line("Labor cost", "Labor Cost"),
             cost_line("Fuel cost", "Fuel Cost"),
