@@ -564,7 +564,21 @@ with st.sidebar:
         _admin_entry = ""
         st.caption("Admin access is disabled until ADMIN_PASSWORD is configured.")
 
-IS_ADMIN = bool(_admin_entry) and _admin_entry == ADMIN_PASSWORD
+# A touchable entry point available anywhere (including mobile, where the
+# sidebar is collapsed): opens a dialog to enter the admin password.
+if ADMIN_PASSWORD:
+    @st.dialog("Admin access")
+    def _admin_dialog():
+        _pw = st.text_input("Admin password", type="password", key="admin_pw_dialog")
+        if st.button("Unlock", key="admin_unlock_btn"):
+            st.session_state["admin_password"] = _pw
+            st.rerun()
+
+    if st.button("Admin access", key="admin_access_btn", help="Enter the admin password to unlock admin features."):
+        _admin_dialog()
+
+IS_ADMIN = bool(st.session_state.get("admin_password", _admin_entry if ADMIN_PASSWORD else "")) and \
+    st.session_state.get("admin_password", _admin_entry if ADMIN_PASSWORD else "") == ADMIN_PASSWORD
 
 st.markdown(
     """<style>
