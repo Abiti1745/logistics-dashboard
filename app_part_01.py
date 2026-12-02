@@ -24,13 +24,19 @@ if not WORKBOOK_URL:
         WORKBOOK_URL = st.secrets.get("WORKBOOK_URL")
     except Exception:
         WORKBOOK_URL = None
+@st.cache_data(show_spinner="Downloading the workbook…", ttl=3600)
+def fetch_workbook(url):
+    """Download the workbook once and reuse it, instead of on every interaction."""
+    from urllib.request import urlopen
+
+    with urlopen(url, timeout=120) as response:
+        return response.read()
+
+
 WORKBOOK_BYTES = None
 if WORKBOOK_PATH is None and WORKBOOK_URL:
     try:
-        from urllib.request import urlopen
-
-        with urlopen(WORKBOOK_URL, timeout=120) as _resp:
-            WORKBOOK_BYTES = _resp.read()
+        WORKBOOK_BYTES = fetch_workbook(WORKBOOK_URL)
         if not WORKBOOK_BYTES or not WORKBOOK_BYTES.startswith(b"PK"):
             st.warning(
                 "The downloaded workbook does not look like a valid .xlsx file. "
@@ -99,9 +105,16 @@ def month_column(df, date_col):
         "month": month.fillna(1).astype(int),
         "day": 1,
     })
+@st.cache_data(show_spinner="Loading the workbook…", ttl=3600)
 def load_data(workbook_bytes):
-    sales = pd.read_excel(workbook_source(workbook_bytes), sheet_name="Logistics - Sales")
-    transfer = pd.read_excel(workbook_source(workbook_bytes), sheet_name="Logistics - Transfer")
+    # One pass over the workbook for both sheets: opening it twice costs the
+    # same again in openpyxl parsing time.
+    sheets = pd.read_excel(
+        workbook_source(workbook_bytes),
+        sheet_name=["Logistics - Sales", "Logistics - Transfer"],
+    )
+    sales = sheets["Logistics - Sales"]
+    transfer = sheets["Logistics - Transfer"]
     raw_counts = {"sales_raw": len(sales), "transfer_raw": len(transfer)}
 
     # Both sheets are templates: the formulas are filled down far past the data,
@@ -197,6 +210,7 @@ def load_data(workbook_bytes):
     raw_counts["transfer_used"] = len(transfer)
     return sales, transfer, combined, raw_counts
 ROUND_KM_PLANT = 1601
+@st.cache_data(ttl=3600)
 def load_round_km(workbook_bytes):
     """Round-trip km per sales district, keyed by upper-cased district name."""
     area = pd.read_excel(
