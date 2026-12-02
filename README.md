@@ -34,10 +34,6 @@ asks for an `.xlsx` upload.
    This password unlocks the dashboard's Validation tab; it does not replace
    the hosting platform's access controls.
 
-When no workbook is included in the deployment, each user session must upload
-the workbook to view the dashboard. The app does not add uploaded workbooks to
-the repository or save them to a project file.
-
 ## Loading the workbook on a hosted deployment
 
 By default the app looks for `Logistics Report - Oct.xlsx` (or
@@ -54,3 +50,30 @@ in the app's Streamlit secrets (or as the `WORKBOOK_URL` environment
 variable). The app downloads it at startup; if the download fails or the URL
 is unset, the upload prompt is shown instead. The workbook is never written
 back to the repository or saved to a project file.
+
+## Bidirectional sync (VS Code <-> cloud agent)
+
+This repository is the shared hub. Both sides push/pull through `main`.
+
+**Cloud agent -> VS Code:** the agent commits to `main` via the GitHub
+integration. In VS Code, run `git pull` to get those changes.
+
+**VS Code -> cloud agent:** commit and push to `main` from VS Code. Then in
+the cloud workspace run:
+
+```bash
+./sync_from_github.sh
+```
+
+The script fetches `origin/main`, shows what changed, and (after confirmation)
+updates the local files to match GitHub. Untracked files (workbooks, `.env`)
+are never touched.
+
+For the VS Code side, clone once:
+
+```bash
+git clone https://github.com/Abiti1745/logistics-dashboard.git
+cd logistics-dashboard
+```
+
+Then use normal `git pull` / `git commit` / `git push`.
